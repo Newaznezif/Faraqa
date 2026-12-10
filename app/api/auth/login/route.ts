@@ -33,9 +33,10 @@ export async function POST(request: NextRequest) {
 
   const username = typeof body.username === "string" ? body.username.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
-  const valid = safeEqual(username, usernameExpected) & safeEqual(password, passwordExpected);
+  const usernameValid = safeEqual(username, usernameExpected);
+  const passwordValid = safeEqual(password, passwordExpected);
 
-  if (!valid) {
+  if (!(usernameValid && passwordValid)) {
     return NextResponse.json({ error: "Incorrect username or password." }, { status: 401 });
   }
 
