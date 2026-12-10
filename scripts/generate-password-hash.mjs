@@ -54,7 +54,7 @@ try {
   const confirmation = await readHidden("Confirm password (hidden): ");
 
   if (password.length < 14) throw new Error("Use a password with at least 14 characters.");
-  if (!timingSafeEqual(Buffer.from(password), Buffer.from(confirmation))) {
+  if (password.length !== confirmation.length || !timingSafeEqual(Buffer.from(password), Buffer.from(confirmation))) {
     throw new Error("The passwords do not match.");
   }
 
