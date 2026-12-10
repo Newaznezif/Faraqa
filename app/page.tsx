@@ -81,7 +81,7 @@ export default function Home(){
        const e=candidates[k];
        const previous=planned.map((list,i)=>list.some(x=>x.id===e.id)?i:-1).filter(i=>i>=0);
        const last=previous[previous.length-1];
-       if(last!==undefined&&day-last<=recovery)continue;
+       if(last!==undefined){const gap=day-last;const previousWasConsecutive=previous.length>1&&previous[previous.length-2]===last-1;const mayTakeSecond=e.dutyType==="twoNight"&&gap===1&&!previousWasConsecutive;if(gap<=recovery&&!mayTakeSecond)continue;}
        if(day===6&&previous.length&&previous[0]+7-day<=recovery)continue;
        if(choose(k+1,[...chosen,e]))return true;
       }
@@ -139,8 +139,9 @@ export default function Home(){
      const last=previousDays[previousDays.length-1];
      if(last!==undefined){
       const gap=day-last;
-      // Mandatory full recovery day; consecutive night shifts are never allowed.
-       if(gap<=recovery)continue;
+      const previousWasConsecutive=previousDays.length>1&&previousDays[previousDays.length-2]===last-1;
+      const mayTakeSecond=e.dutyType==="twoNight"&&gap===1&&!previousWasConsecutive;
+      if(gap<=recovery&&!mayTakeSecond)continue;
      }
      if(day===6){
       const all=[...previousDays,day];
