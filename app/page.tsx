@@ -44,9 +44,8 @@ export default function Home(){
    const weeklyEquivalentDemand=weeklyDayDemand+(nightCount*7*2);
    if(weeklyEquivalentDemand>staff.length*5)errors.push("Weekly workload exceeds the five-day limit: the schedule requires "+weeklyEquivalentDemand+" equivalent duty days, but "+staff.length+" available employees provide only "+(staff.length*5)+" duty days of capacity. Reduce daily staffing or night staffing, or add available employees.");
    if(staff.length<maxDay+nightCount)errors.push("Insufficient active staff: "+staff.length+" available for the month, but the busiest day needs at least "+(maxDay+nightCount)+" people across day and night shifts.");
-   const maxNightsPerPerson=Math.max(1,Math.min(2,Math.floor(7/(recovery+1))));
-   const minNightStaff=Math.ceil((nightCount*7)/maxNightsPerPerson);
-   if(nightStaff.length<minNightStaff)errors.push("Night-duty capacity is too low: "+nightStaff.length+" eligible employee(s); at least "+minNightStaff+" are needed for "+nightCount+" night position(s) per night with "+recovery+" recovery day(s).");
+   const nightAssignmentCapacity=nightStaff.reduce((sum,e)=>sum+(e.dutyType==="twoNight"?2:1),0);
+   if(nightAssignmentCapacity<nightCount*7)errors.push("Night-duty profile capacity is too low: "+nightAssignmentCapacity+" weekly night assignments are permitted by the selected profiles, but "+(nightCount*7)+" are required. Single-night profiles can take 1 night; two-night profiles can take up to 2.");
    const names=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
    names.forEach((day,i)=>{
     const available=staff.filter(e=>!(e.unavailableDays||[]).includes(i)).length;
@@ -82,7 +81,7 @@ export default function Home(){
       }
       for(let k=from;k<candidates.length;k++){
        const e=candidates[k];
-       if((loads.get(e.id)||0)>=2)continue;
+       if((loads.get(e.id)||0)>=(e.dutyType==="twoNight"?2:1))continue;
        const previous=planned.map((list,i)=>list.some(x=>x.id===e.id)?i:-1).filter(i=>i>=0);
        const last=previous[previous.length-1];
        if(last!==undefined){const gap=day-last;const previousWasConsecutive=previous.length>1&&previous[previous.length-2]===last-1;const mayTakeSecond=e.dutyType==="twoNight"&&gap===1&&!previousWasConsecutive;if(gap<=recovery&&!mayTakeSecond)continue;}
@@ -139,7 +138,7 @@ export default function Home(){
     }
     for(let k=from;k<candidates.length;k++){
      const e=candidates[k];
-     if((nightLoad.get(e.id)||0)>=2)continue;
+     if((nightLoad.get(e.id)||0)>=(e.dutyType==="twoNight"?2:1))continue;
      const previousDays=nightByDay.map((list,i)=>list.some(x=>x.id===e.id)?i:-1).filter(i=>i>=0);
      const last=previousDays[previousDays.length-1];
      if(last!==undefined){
