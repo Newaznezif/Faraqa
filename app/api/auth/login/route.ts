@@ -1,10 +1,8 @@
 import { createHmac, scrypt, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
 import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-const scryptAsync = promisify(scrypt);
 const SCRYPT_N = 32_768;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
@@ -41,12 +39,18 @@ async function verifyPassword(password: string, encodedHash: string) {
   const parsed = parsePasswordHash(encodedHash);
   if (!parsed) return false;
 
-  const derived = (await scryptAsync(password, parsed.salt, KEY_LENGTH, {
-    N: SCRYPT_N,
-    r: SCRYPT_R,
-    p: SCRYPT_P,
-    maxmem: 64 * 1024 * 1024,
-  })) as Buffer;
+  const derived = await new Promise<Buffer>((resolve, reject) => {
+    scrypt(
+      password,
+      parsed.salt,
+      KEY_LENGTH,
+      { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: 64 * 1024 * 1024 },
+      (error, key) => {
+        if (error) reject(error);
+        else resolve(key as Buffer);
+      }
+    );
+  });
 
   return timingSafeEqual(derived, parsed.hash);
 }
