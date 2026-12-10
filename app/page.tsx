@@ -169,7 +169,106 @@ export default function Home(){
   setGenerated(result);setTab("roster");
  };
  const exportCSV=()=>{const rows=[["Date","Shift","Name","Responsible","Address","Phone"]];generated.forEach(a=>{a.day.forEach(e=>rows.push([a.date,"Day",e.name,"",e.address,e.phone]));a.night.forEach(e=>rows.push([a.date,"Night",e.name,e.id===a.lead?"Yes":"",e.address,e.phone]))});download("faraqa-weekly-roster.csv",rows.map(r=>r.map(x=>'"'+String(x??"").replaceAll('"','""')+'"').join(",")).join("\n"),"text/csv")};
- const exportPDF=async()=>{if(!generated.length)return;const [{default:jsPDF},{default:autoTable}]=await Promise.all([import("jspdf"),import("jspdf-autotable")]);const doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});doc.setFont("helvetica","bold");doc.setFontSize(17);doc.text("FARAQA — CYBER MONITORING DUTY ROSTER",14,16);doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("Weekly template for "+month+" · repeats every week",14,23);doc.setFontSize(8);doc.text("Day and night shift assignments | Responsible officer is identified in the Role column",14,29);const body=generated.flatMap(a=>[...a.day.map(e=>[fmt(a.date),"Day",e.name,e.address||"—",e.phone||"—",""]),...a.night.map(e=>[fmt(a.date),"Night",e.name,e.address||"—",e.phone||"—",e.id===a.lead?"Responsible officer":""]) ]);autoTable(doc,{startY:34,head:[["Date","Shift","Personnel","Address","Phone","Role"]],body,theme:"grid",styles:{fontSize:7,cellPadding:2,overflow:"linebreak"},headStyles:{fillColor:[22,49,76],textColor:255},columnStyles:{0:{cellWidth:34},1:{cellWidth:17},2:{cellWidth:38},3:{cellWidth:75},4:{cellWidth:32},5:{cellWidth:42}},margin:{left:14,right:14}});const finalY=(doc as any).lastAutoTable?.finalY||34;doc.setFontSize(9);doc.text("Operational notice",14,Math.min(finalY+9,190));doc.setFontSize(7);const noticeLines=doc.splitTextToSize(notice,265);doc.text(noticeLines,14,Math.min(finalY+14,195));doc.save("FARAQA-weekly-roster-"+month+".pdf")};
+ const exportPDF=async()=>{
+  if(!generated.length)return;
+  const [{default:jsPDF},{default:autoTable}]=await Promise.all([import("jspdf"),import("jspdf-autotable")]);
+  const doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+  const pageWidth=doc.internal.pageSize.getWidth();
+  const navy:[number,number,number]=[16,38,63];
+  const blue:[number,number,number]=[25,105,190];
+  const teal:[number,number,number]=[39,185,169];
+  const muted:[number,number,number]=[104,122,140];
+  const monthLabel=new Date(month+"-15T12:00:00").toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+  // Compact editorial header: one title, one period line, and no repeated
+  // date/personnel rows. Each day is represented by exactly one table row.
+  doc.setFillColor(...navy);
+  doc.roundedRect(10,9,pageWidth-20,27,3,3,"F");
+  doc.setFillColor(...teal);
+  doc.roundedRect(10,9,3,27,1.5,1.5,"F");
+  doc.setTextColor(255,255,255);
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(16);
+  doc.text("FARAQA",19,20);
+  doc.setFont("helvetica","normal");
+  doc.setFontSize(8);
+  doc.setTextColor(190,211,228);
+  doc.text("CYBER MONITORING  /  WEEKLY DUTY ROSTER",19,27);
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(10);
+  doc.setTextColor(255,255,255);
+  doc.text(monthLabel.toUpperCase()+"  ·  REPEATING WEEKLY TEMPLATE",pageWidth-17,20,{align:"right"});
+  doc.setFont("helvetica","normal");
+  doc.setFontSize(7);
+  doc.setTextColor(190,211,228);
+  doc.text("One row per day  |  Day team  |  Night team  |  Responsible officer",pageWidth-17,27,{align:"right"});
+  const dateLabel=(value:string)=>{
+   const date=new Date(value+"T12:00:00");
+   const day=date.toLocaleDateString("en-GB",{weekday:"short"}).toUpperCase();
+   const rest=date.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}).toUpperCase();
+   return day+"  ·  "+rest;
+  };
+  const body=generated.map(a=>[
+   dateLabel(a.date),
+   a.day.map(e=>e.name).join(", "),
+   a.night.map(e=>e.name).join(", "),
+   employees.find(e=>e.id===a.lead)?.name||"—"
+  ]);
+  autoTable(doc,{
+   startY:43,
+   head:[["DAY  /  DATE","DAY SHIFT  ·  PERSONNEL","NIGHT SHIFT  ·  PERSONNEL","RESPONSIBLE OFFICER"]],
+   body,
+   theme:"grid",
+   margin:{left:10,right:10,top:43,bottom:12},
+   tableWidth:"auto",
+   styles:{
+    font:"helvetica",
+    fontSize:8,
+    textColor:[48,66,84],
+    cellPadding:{top:4,bottom:4,left:4,right:4},
+    overflow:"linebreak",
+    lineColor:[225,233,240],
+    lineWidth:0.25,
+    valign:"middle",
+    minCellHeight:13
+   },
+   headStyles:{
+    fillColor:navy,
+    textColor:[255,255,255],
+    fontStyle:"bold",
+    fontSize:7,
+    cellPadding:{top:3.5,bottom:3.5,left:4,right:4},
+    lineColor:navy
+   },
+   alternateRowStyles:{fillColor:[246,249,252]},
+   columnStyles:{
+    0:{cellWidth:39,fontStyle:"bold",textColor:navy},
+    1:{cellWidth:112},
+    2:{cellWidth:61,textColor:blue},
+    3:{cellWidth:65,fontStyle:"bold",textColor:navy,halign:"left"}
+   },
+   didParseCell:(data:any)=>{
+    if(data.section==="body"&&data.column.index===3){
+     data.cell.styles.fillColor=[235,246,250];
+     data.cell.styles.textColor=navy;
+     data.cell.styles.fontStyle="bold";
+    }
+    if(data.section==="body"&&data.column.index===2){
+     data.cell.styles.textColor=blue;
+    }
+   },
+   didDrawPage:()=>{
+    const h=doc.internal.pageSize.getHeight();
+    doc.setDrawColor(225,233,240);
+    doc.line(10,h-9,pageWidth-10,h-9);
+    doc.setFont("helvetica","normal");
+    doc.setFontSize(6.5);
+    doc.setTextColor(...muted);
+    doc.text("FARAQA  ·  INTERNAL DUTY ROSTER",10,h-5);
+    doc.text("WEEKLY PATTERN  /  "+monthLabel.toUpperCase(),pageWidth-10,h-5,{align:"right"});
+   }
+  });
+  doc.save("FARAQA-roster-"+month+".pdf");
+ };
  const exportWord=async()=>{if(!generated.length)return;const {Document,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,HeadingLevel,AlignmentType,Packer}=await import("docx");const cell=(value:string,bold=false)=>new TableCell({children:[new Paragraph({children:[new TextRun({text:value||"—",bold,size:18})]})],margins:{top:80,bottom:80,left:90,right:90}});const rows=[new TableRow({tableHeader:true,children:["Date","Shift","Personnel","Address","Phone","Role"].map(x=>cell(x,true))})];generated.forEach(a=>{a.day.forEach(e=>rows.push(new TableRow({children:[fmt(a.date),"Day",e.name,e.address||"—",e.phone||"—",""].map(x=>cell(x))})));a.night.forEach(e=>rows.push(new TableRow({children:[fmt(a.date),"Night",e.name,e.address||"—",e.phone||"—",e.id===a.lead?"Responsible officer":""].map(x=>cell(x))})))});const doc=new Document({sections:[{properties:{page:{size:{orientation:"landscape"},margin:{top:900,right:700,bottom:900,left:700}}},children:[new Paragraph({text:"FARAQA — CYBER MONITORING DUTY ROSTER",heading:HeadingLevel.TITLE,alignment:AlignmentType.CENTER}),new Paragraph({text:"Weekly template for "+month+" · repeats every week",alignment:AlignmentType.CENTER}),new Paragraph({text:" "}),new Table({rows,width:{size:100,type:WidthType.PERCENTAGE},columnWidths:[1600,900,1900,2500,1400,1700]}),new Paragraph({text:"Operational notice",heading:HeadingLevel.HEADING_2}),new Paragraph({text:notice})]}]});const blob=await Packer.toBlob(doc);downloadBlob("FARAQA-weekly-roster-"+month+".docx",blob)};
  const totals=generated.flatMap(a=>a.night).reduce((m,e)=>{m.set(e.id,(m.get(e.id)||0)+1);return m},new Map<number,number>());
  return <main className="shell">
