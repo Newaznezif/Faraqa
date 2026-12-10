@@ -32,13 +32,13 @@ export default function Home(){
   setIssues([]);
   const fail=(items:string[])=>{setIssues(items);setTab("roster");};
   const active=employees.filter(e=>e.active);
-  if(active.length<dayCount+nightCount){alert("Not enough active employees for the configured daily staffing.");return}
+  if(active.length<dayCount+nightCount){fail(["INSUFFICIENT ACTIVE PERSONNEL: "+active.length+" active employees, but "+(dayCount+nightCount)+" are required per day.",...employees.filter(e=>!e.active).map(e=>e.name+": inactive. Action: activate this employee if available for the roster."),"Action: activate at least "+(dayCount+nightCount-active.length)+" additional employee(s), or reduce daily staffing."]);return}
   const [year,monthNumber]=month.split("-").map(Number);
   const monthStart=`${year}-${pad(monthNumber)}-01`;
   const monthEnd=`${year}-${pad(monthNumber)}-${pad(new Date(year,monthNumber,0).getDate())}`;
   const unavailableForMonth=new Set(leaves.filter(l=>l.from<=monthEnd&&l.to>=monthStart).map(l=>l.employeeId));
   const unavailable=active.filter(e=>unavailableForMonth.has(e.id));
-  if(unavailable.length){alert("Employees with leave overlapping this month are excluded from the repeating weekly template: "+unavailable.map(e=>e.name).join(", "));}
+  if(unavailable.length){setIssues(["LEAVE OVERLAP: these employees are excluded from the entire repeating weekly pattern for "+month+".",...unavailable.map(e=>e.name+": "+leaves.filter(l=>l.employeeId===e.id&&l.from<=monthEnd&&l.to>=monthStart).map(l=>l.from+" to "+l.to).join("; ")+". Action: correct the leave dates or plan a roster period outside this leave.")]);}
   const staff=active.filter(e=>!unavailableForMonth.has(e.id));
   const weekStart=new Date(year,monthNumber-1,1);
   weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+6)%7));
