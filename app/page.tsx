@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 
-type Employee={id:number;name:string;gender:"Male"|"Female"|"Unspecified";nightEligible:boolean;address:string;phone:string;active:boolean};
+type DutyType="day"|"oneNight"|"twoNight";
+type Employee={id:number;name:string;gender:"Male"|"Female"|"Unspecified";nightEligible:boolean;address:string;phone:string;active:boolean;dutyType?:DutyType;allowConsecutiveNights?:boolean;unavailableDays?:number[]};
 type Leave={employeeId:number;from:string;to:string;type:string};
 type Assignment={date:string;day:Employee[];night:Employee[];lead?:number};
 const starter=["Mulugeta Hailu","Singsong Addisu","Ruth Alemayehu","Meron Nega","Amanuel Samuel","Geremew Debebe","Abebe Getu","Newaz Nezif","Eyerusalem Markos","Asnaku Arja","Yordanos Melaku","Seid Hassen","Alemayehu Mekonnen","Rahel Shimels","Alazar Worku","Desa Data","Aklilu Kawso","Bisrat Adugna","Ambesaw Simachew"];
@@ -17,60 +18,90 @@ export default function Home(){
  const [dayCount,setDayCount]=useState(10); const [nightCount,setNightCount]=useState(2); const [recovery,setRecovery]=useState(1);
  const [generated,setGenerated]=useState<Assignment[]>([]); const [tab,setTab]=useState("roster");
  const [name,setName]=useState(""); const [gender,setGender]=useState<Employee["gender"]>("Unspecified");
- const [nightEligible,setNightEligible]=useState(false); const [address,setAddress]=useState(""); const [phone,setPhone]=useState("");
+ const [nightEligible,setNightEligible]=useState(false); const [dutyType,setDutyType]=useState<DutyType>("day"); const [address,setAddress]=useState(""); const [phone,setPhone]=useState("");
  const [leavePerson,setLeavePerson]=useState(""); const [leaveFrom,setLeaveFrom]=useState(""); const [leaveTo,setLeaveTo]=useState("");
  const [notice,setNotice]=useState("Personnel must be available during assigned monitoring hours. Report cyber incidents to the relevant personnel within 30 minutes. Submit documented daily reports. Incident response personnel coordinate with malware, intrusion and network teams.");
- useEffect(()=>{try{const e=localStorage.getItem("faraqa-employees");setEmployees(e?JSON.parse(e):starter.map((n,i)=>({id:i+1,name:n,gender:"Unspecified",nightEligible:false,address:"",phone:"",active:true})));setLeaves(JSON.parse(localStorage.getItem("faraqa-leaves")||"[]"));}catch{setEmployees([])}},[]);
+ useEffect(()=>{try{const e=localStorage.getItem("faraqa-employees");setEmployees((e?JSON.parse(e):starter.map((n,i)=>({id:i+1,name:n,gender:"Unspecified",nightEligible:false,address:"",phone:"",active:true}))).map((p:Employee)=>({...p,dutyType:p.dutyType||"day",allowConsecutiveNights:!!p.allowConsecutiveNights,unavailableDays:p.unavailableDays||[]})));setLeaves(JSON.parse(localStorage.getItem("faraqa-leaves")||"[]"));}catch{setEmployees([])}},[]);
  useEffect(()=>{if(employees.length)localStorage.setItem("faraqa-employees",JSON.stringify(employees));},[employees]);
  useEffect(()=>{localStorage.setItem("faraqa-leaves",JSON.stringify(leaves));},[leaves]);
  const days=useMemo(()=>Array.from({length:7},(_,i)=>i),[]);
  const eligible=employees.filter(e=>e.active&&e.gender==="Male"&&e.nightEligible);
- const addEmployee=()=>{if(!name.trim())return;setEmployees(v=>[...v,{id:Date.now(),name:name.trim(),gender,nightEligible:gender==="Male"&&nightEligible,address,phone,active:true}]);setName("");setAddress("");setPhone("");setNightEligible(false)};
+ const addEmployee=()=>{if(!name.trim())return;setEmployees(v=>[...v,{id:Date.now(),name:name.trim(),gender,nightEligible:gender==="Male"&&nightEligible,address,phone,active:true,dutyType:gender==="Female"?"day":dutyType,allowConsecutiveNights:false,unavailableDays:[]}]);setName("");setAddress("");setPhone("");setNightEligible(false);setDutyType("day")};
  const generate=()=>{
   const active=employees.filter(e=>e.active);
-  if(active.length<dayCount+nightCount){alert("Not enough active employees for the configured daily staffing. Add employees or reduce staffing.");return}
-  if(eligible.length<nightCount){alert("Not enough male employees marked as night-eligible to cover the nightly positions.");return}
+  if(active.length<dayCount+nightCount){alert("Not enough active employees for the configured daily staffing.");return}
   const [year,monthNumber]=month.split("-").map(Number);
   const monthStart=`${year}-${pad(monthNumber)}-01`;
   const monthEnd=`${year}-${pad(monthNumber)}-${pad(new Date(year,monthNumber,0).getDate())}`;
-  // A repeating weekly template must remain safe throughout the selected month.
-  // Conservatively keep anyone with leave overlapping the month out of the entire template.
   const unavailableForMonth=new Set(leaves.filter(l=>l.from<=monthEnd&&l.to>=monthStart).map(l=>l.employeeId));
+  const unavailable=active.filter(e=>unavailableForMonth.has(e.id));
+  if(unavailable.length){alert("Employees with leave overlapping this month are excluded from the repeating weekly template: "+unavailable.map(e=>e.name).join(", "));}
+  const staff=active.filter(e=>!unavailableForMonth.has(e.id));
   const weekStart=new Date(year,monthNumber-1,1);
   weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+6)%7));
   const weekDates=Array.from({length:7},(_,i)=>{const d=new Date(weekStart);d.setDate(weekStart.getDate()+i);return iso(d)});
-  const nightLoad=new Map<number,number>(),dayLoad=new Map<number,number>();
-  active.forEach(e=>{nightLoad.set(e.id,0);dayLoad.set(e.id,0)});
-  const nightByDay:Employee[][]=[];
-  for(let index=0;index<7;index++){
-   const previousNightIds=new Set<number>();
-   for(let back=1;back<=recovery;back++){const prior=index-back;if(prior>=0)nightByDay[prior]?.forEach(e=>previousNightIds.add(e.id))}
-   const nightPool=eligible.filter(e=>!unavailableForMonth.has(e.id)&&!previousNightIds.has(e.id)).sort((a,b)=>(nightLoad.get(a.id)||0)-(nightLoad.get(b.id)||0));
-   if(nightPool.length<nightCount){alert("A repeating weekly night pattern cannot be completed. Add night-eligible staff, reduce night staffing, or reduce recovery days.");return}
-   const night=nightPool.slice(0,nightCount);
-   night.forEach(e=>nightLoad.set(e.id,(nightLoad.get(e.id)||0)+1));
-   nightByDay.push(night);
-  }
-  // Validate the Sunday-to-Monday boundary so the weekly pattern is safe when repeated.
-  for(const e of eligible.filter(person=>!unavailableForMonth.has(person.id))){
-   const assigned=nightByDay.map((list,i)=>list.some(person=>person.id===e.id)?i:-1).filter(i=>i>=0);
-   for(let j=0;j<assigned.length;j++){
-    const next=assigned[(j+1)%assigned.length];
-    const gap=(next-assigned[j]+7)%7;
-    if(assigned.length>1&&gap<=recovery){alert("The weekly night rotation conflicts with the recovery rule at the week boundary. Add night-eligible staff or reduce night staffing/recovery days.");return}
-   }
-  }
+  const unavailableDay=(e:Employee,i:number)=>(e.unavailableDays||[]).includes(i);
+  const dayTarget=(e:Employee)=>e.gender==="Female"||e.dutyType==="day"?5:e.dutyType==="oneNight"?3:1;
+  const nightTarget=(e:Employee)=>e.gender==="Male"&&e.nightEligible?(e.dutyType==="oneNight"?1:e.dutyType==="twoNight"?2:0):0;
+  const totalDayTarget=staff.reduce((n,e)=>n+dayTarget(e),0);
+  if(totalDayTarget!==dayCount*7){alert("Weekly day-shift capacity mismatch. The selected employee duty profiles require "+totalDayTarget+" day assignments, but "+dayCount+" staff × 7 days requires "+(dayCount*7)+". Adjust employee duty profiles or daily day staffing.");return}
+  const totalNightTarget=staff.reduce((n,e)=>n+nightTarget(e),0);
+  if(totalNightTarget!==nightCount*7){alert("Weekly night-shift capacity mismatch. Employee night-duty profiles require "+totalNightTarget+" night assignments, but "+nightCount+" staff × 7 nights requires "+(nightCount*7)+". Adjust employee duty profiles or nightly staffing.");return}
+  const nightRemaining=new Map<number,number>(staff.map(e=>[e.id,nightTarget(e)]));
+  const nightByDay:Employee[][]=Array.from({length:7},()=>[]);
+  const nightLoad=new Map<number,number>(staff.map(e=>[e.id,0]));
+  // Backtracking assigns exact weekly night quotas while enforcing availability,
+  // individual two-consecutive-night exceptions, and post-night recovery.
+  const assignNightDay=(day:number):boolean=>{
+   if(day===7)return [...nightRemaining.values()].every(v=>v===0);
+   const candidates=staff.filter(e=>(nightRemaining.get(e.id)||0)>0&&!unavailableDay(e,day)).sort((a,b)=>(nightLoad.get(a.id)||0)-(nightLoad.get(b.id)||0));
+   const choose=(from:number,chosen:Employee[]):boolean=>{
+    if(chosen.length===nightCount){
+     nightByDay[day]=[...chosen];
+     chosen.forEach(e=>{nightRemaining.set(e.id,(nightRemaining.get(e.id)||0)-1);nightLoad.set(e.id,(nightLoad.get(e.id)||0)+1)});
+     if(assignNightDay(day+1))return true;
+     chosen.forEach(e=>{nightRemaining.set(e.id,(nightRemaining.get(e.id)||0)+1);nightLoad.set(e.id,(nightLoad.get(e.id)||0)-1)});
+     nightByDay[day]=[];
+     return false;
+    }
+    for(let k=from;k<candidates.length;k++){
+     const e=candidates[k];
+     if((nightRemaining.get(e.id)||0)<=0)continue;
+     const previousDays=nightByDay.map((list,i)=>list.some(x=>x.id===e.id)?i:-1).filter(i=>i>=0);
+     const last=previousDays[previousDays.length-1];
+     if(last!==undefined){
+      const gap=day-last;
+      if(gap===1){const priorStreak=previousDays.filter((v)=>v>=day-1).length;if(!e.allowConsecutiveNights||priorStreak>=2)continue;}
+      else if(gap<=recovery)continue;
+     }
+     if(day===6){
+      const all=[...previousDays,day];
+      const first=all[0];
+      const wrapGap=first+7-day;
+      if(wrapGap===1&&(!e.allowConsecutiveNights||all.length>=2))continue;
+      if(wrapGap>1&&wrapGap<=recovery)continue;
+     }
+     if(unavailableDay(e,day))continue;
+     if(choose(k+1,[...chosen,e]))return true;
+    }
+    return false;
+   };
+   return choose(0,[]);
+  };
+  if(!assignNightDay(0)){alert("Unable to meet the exact night-duty quotas. Check night-eligible staff, employee duty profiles, unavailable weekdays, consecutive-night permissions, recovery days, and nightly staffing.");return}
+  const dayRemaining=new Map<number,number>(staff.map(e=>[e.id,dayTarget(e)]));
+  const dayLoad=new Map<number,number>(staff.map(e=>[e.id,0]));
   const result:Assignment[]=[];
   for(let index=0;index<7;index++){
-   const night=nightByDay[index];
-   const blockedByRecentNight=new Set<number>();
-   for(let back=0;back<=recovery;back++){const prior=(index-back+7)%7;nightByDay[prior].forEach(e=>blockedByRecentNight.add(e.id))}
-   const safeDay=active.filter(e=>!unavailableForMonth.has(e.id)&&!blockedByRecentNight.has(e.id)).sort((a,b)=>(dayLoad.get(a.id)||0)-(dayLoad.get(b.id)||0));
-   if(safeDay.length<dayCount){alert("The weekly day roster cannot meet staffing levels while respecting night recovery and leave. Add staff or reduce day staffing.");return}
-   const day=safeDay.slice(0,dayCount);
-   day.forEach(e=>dayLoad.set(e.id,(dayLoad.get(e.id)||0)+1));
-   result.push({date:weekDates[index],day,night,lead:night[0]?.id});
+   const blocked=new Set<number>();
+   for(let back=0;back<=recovery;back++){const prior=(index-back+7)%7;nightByDay[prior].forEach(e=>blocked.add(e.id))}
+   const candidates=staff.filter(e=>(dayRemaining.get(e.id)||0)>0&&!blocked.has(e.id)&&!unavailableDay(e,index)).sort((a,b)=>(dayLoad.get(a.id)||0)-(dayLoad.get(b.id)||0));
+   if(candidates.length<dayCount){alert("Unable to fill day shift on "+["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][index]+". Review weekly duty profiles, unavailable weekdays, recovery days, and staffing.");return}
+   const day=candidates.slice(0,dayCount);
+   day.forEach(e=>{dayRemaining.set(e.id,(dayRemaining.get(e.id)||0)-1);dayLoad.set(e.id,(dayLoad.get(e.id)||0)+1)});
+   result.push({date:weekDates[index],day,night:nightByDay[index],lead:nightByDay[index][0]?.id});
   }
+  if([...dayRemaining.values()].some(v=>v!==0)){alert("The generator could not satisfy every employee's weekly day-duty target. Adjust availability or duty profiles and try again.");return}
   setGenerated(result);setTab("roster");
  };
  const exportCSV=()=>{const rows=[["Date","Shift","Name","Responsible","Address","Phone"]];generated.forEach(a=>{a.day.forEach(e=>rows.push([a.date,"Day",e.name,"",e.address,e.phone]));a.night.forEach(e=>rows.push([a.date,"Night",e.name,e.id===a.lead?"Yes":"",e.address,e.phone]))});download("faraqa-weekly-roster.csv",rows.map(r=>r.map(x=>'"'+String(x??"").replaceAll('"','""')+'"').join(",")).join("\n"),"text/csv")};
@@ -82,11 +113,11 @@ export default function Home(){
   <section className="content"><header className="topbar"><div><span className="eyebrow">CYBER MONITORING / OPERATIONS</span><h1>Duty roster management</h1></div><div className="topright"><span className="pill">● Draft workspace</span><div className="avatar">N</div></div></header>
   {tab==="roster"&&<><section className="hero"><div><span className="eyebrow light">WEEKLY PLANNING</span><h2>Build a balanced<br/>monitoring schedule.</h2><p>Generate one Monday–Sunday pattern that repeats throughout the selected month.</p></div><div className="heroicon">◷</div></section>
   <div className="metrics"><div className="metric"><span>ACTIVE PERSONNEL</span><b>{employees.filter(e=>e.active).length}</b><small>In employee directory</small></div><div className="metric"><span>NIGHT-ELIGIBLE</span><b>{eligible.length}</b><small>Male staff approved for night duty</small></div><div className="metric"><span>WEEKLY SHIFTS</span><b>{generated.length}</b><small>7-day repeating template</small></div><div className="metric"><span>NIGHT ASSIGNMENTS</span><b>{generated.reduce((n,a)=>n+a.night.length,0)}</b><small>Across one week</small></div></div>
-  <section className="panel"><div className="panelhead"><div><h3>Schedule configuration</h3><p>Choose the month the weekly pattern will cover and set daily staffing.</p></div><span className="step">01 / CONFIGURE</span></div><div className="formgrid"><label>Schedule month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><label>Day shift personnel<input type="number" min="1" max="50" value={dayCount} onChange={e=>setDayCount(+e.target.value)}/></label><label>Night shift personnel<input type="number" min="1" max="20" value={nightCount} onChange={e=>setNightCount(+e.target.value)}/></label><label>Full recovery days after night duty<input type="number" min="1" max="5" value={recovery} onChange={e=>setRecovery(+e.target.value)}/></label></div><div className="rulehint"><span>✓</span> Only the employee assigned to a night shift is blocked from that same day shift and the configured recovery day(s). Other employees remain available for their normal shifts. Night duty is restricted to male employees explicitly marked as night-eligible.</div><button className="primary" onClick={generate}>✦ Generate weekly roster <span>→</span></button></section>
+  <section className="panel"><div className="panelhead"><div><h3>Schedule configuration</h3><p>Choose the month the weekly pattern will cover and set daily staffing.</p></div><span className="step">01 / CONFIGURE</span></div><div className="formgrid"><label>Schedule month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><label>Day shift personnel<input type="number" min="1" max="50" value={dayCount} onChange={e=>setDayCount(+e.target.value)}/></label><label>Night shift personnel per night<input type="number" min="1" max="20" value={nightCount} onChange={e=>setNightCount(+e.target.value)}/></label><label>Full recovery days after night duty<input type="number" min="1" max="5" value={recovery} onChange={e=>setRecovery(+e.target.value)}/></label></div><div className="rulehint"><span>✓</span> Only the employee assigned to a night shift is blocked from that same day shift and the configured recovery day(s). Other employees remain available for their normal shifts. Night duty is restricted to male employees explicitly marked as night-eligible.</div><button className="primary" onClick={generate}>✦ Generate weekly roster <span>→</span></button></section>
   <section className="panel"><div className="panelhead"><div><h3>Generated schedule</h3><p>{generated.length? `${generated.length}-day weekly pattern · repeats throughout ${month}`:"Your seven-day repeating weekly pattern will appear here."}</p></div>{generated.length>0&&<div className="actions"><button className="secondary" onClick={exportCSV}>↓ CSV</button><button className="secondary" onClick={exportPDF}>↓ Download PDF</button><button className="secondary" onClick={exportWord}>↓ Download Word</button></div>}</div>
   {generated.length===0?<div className="empty"><div>▦</div><b>No roster generated yet</b><span>Choose a month and generate its repeating Monday–Sunday pattern.</span></div>:<div className="tablewrap"><table><thead><tr><th>DATE</th><th>DAY SHIFT</th><th>NIGHT SHIFT</th><th>RESPONSIBLE OFFICER</th></tr></thead><tbody>{generated.map(a=><tr key={a.date}><td><b>{fmt(a.date)}</b><small>{a.date}</small></td><td>{a.day.map(e=><span className="person" key={e.id}>{e.name}</span>)}</td><td>{a.night.map(e=><span className="person night" key={e.id}>{e.name}</span>)}</td><td><span className="lead">{employees.find(e=>e.id===a.lead)?.name||"—"}</span></td></tr>)}</tbody></table></div>}</section></>}
-  {tab==="employees"&&<section className="panel"><div className="panelhead"><div><h3>Employee directory</h3><p>Maintain staff eligibility and reporting contact details.</p></div><span className="step">PERSONNEL</span></div><div className="formgrid"><label>Full name<input value={name} onChange={e=>setName(e.target.value)} placeholder="Employee full name"/></label><label>Gender<select value={gender} onChange={e=>{setGender(e.target.value as Employee["gender"]);if(e.target.value!=="Male")setNightEligible(false)}}><option>Unspecified</option><option>Male</option><option>Female</option></select></label><label>Address<input value={address} onChange={e=>setAddress(e.target.value)} placeholder="Residential / duty address"/></label><label>Phone<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Contact number"/></label></div><label className="checkline"><input type="checkbox" checked={nightEligible} disabled={gender!=="Male"} onChange={e=>setNightEligible(e.target.checked)}/> Eligible for night shift (male employees only)</label><button className="primary" onClick={addEmployee}>＋ Add employee</button><div className="tablewrap"><table><thead><tr><th>EMPLOYEE</th><th>GENDER</th><th>NIGHT ELIGIBILITY</th><th>ADDRESS / CONTACT</th><th>STATUS</th><th></th></tr></thead><tbody>{employees.map(e=><tr key={e.id}><td><b>{e.name}</b></td><td><select aria-label={"Set gender for "+e.name} className="table-select" value={e.gender} onChange={event=>{const value=event.target.value as Employee["gender"];setEmployees(list=>list.map(person=>person.id===e.id?{...person,gender:value,nightEligible:value==="Male"?person.nightEligible:false}:person));}}><option value="Unspecified">Set gender…</option><option value="Male">Male</option><option value="Female">Female</option></select></td><td><label className="inline-check"><input type="checkbox" aria-label={"Night shift eligibility for "+e.name} checked={e.nightEligible} disabled={e.gender!=="Male"} onChange={event=>setEmployees(list=>list.map(person=>person.id===e.id?{...person,nightEligible:event.target.checked}:person))}/>{e.nightEligible?"Night eligible":e.gender==="Female"?"Not eligible — female":"Not eligible"}</label></td><td>{e.address||"—"}<small>{e.phone}</small></td><td><span className={e.active?"tag":"tag muted"}>{e.active?"Active":"Inactive"}</span></td><td><button className="textbtn" onClick={()=>setEmployees(v=>v.map(x=>x.id===e.id?{...x,active:!x.active}:x))}>{e.active?"Deactivate":"Activate"}</button><button className="textbtn danger" onClick={()=>setEmployees(v=>v.filter(x=>x.id!==e.id))}>Remove</button></td></tr>)}</tbody></table></div></section>}
+  {tab==="employees"&&<section className="panel"><div className="panelhead"><div><h3>Employee directory</h3><p>Maintain staff eligibility and reporting contact details.</p></div><span className="step">PERSONNEL</span></div><div className="formgrid"><label>Full name<input value={name} onChange={e=>setName(e.target.value)} placeholder="Employee full name"/></label><label>Gender<select value={gender} onChange={e=>{setGender(e.target.value as Employee["gender"]);if(e.target.value!=="Male")setNightEligible(false)}}><option>Unspecified</option><option>Male</option><option>Female</option></select></label><label>Weekly duty profile<select value={dutyType} disabled={gender==="Female"} onChange={e=>setDutyType(e.target.value as DutyType)}><option value="day">Day worker — 5 day shifts</option><option value="oneNight">Night worker — 3 day + 1 night</option><option value="twoNight">Extended night — 1 day + 2 nights</option></select></label><label>Address<input value={address} onChange={e=>setAddress(e.target.value)} placeholder="Residential / duty address"/></label><label>Phone<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Contact number"/></label></div><label className="checkline"><input type="checkbox" checked={nightEligible} disabled={gender!=="Male"} onChange={e=>setNightEligible(e.target.checked)}/> Eligible for night shift (male employees only)</label><button className="primary" onClick={addEmployee}>＋ Add employee</button><div className="tablewrap"><table><thead><tr><th>EMPLOYEE</th><th>GENDER</th><th>WEEKLY DUTY PROFILE</th><th>NIGHT ELIGIBILITY</th><th>CONSECUTIVE NIGHTS</th><th>UNAVAILABLE WEEKDAYS</th><th>ADDRESS / CONTACT</th><th>STATUS</th><th></th></tr></thead><tbody>{employees.map(e=><tr key={e.id}><td><b>{e.name}</b></td><td><select aria-label={"Set gender for "+e.name} className="table-select" value={e.gender} onChange={event=>{const value=event.target.value as Employee["gender"];setEmployees(list=>list.map(person=>person.id===e.id?{...person,gender:value,nightEligible:value==="Male"?person.nightEligible:false}:person));}}><option value="Unspecified">Set gender…</option><option value="Male">Male</option><option value="Female">Female</option></select></td><td><select className="table-select" aria-label={"Weekly duty profile for "+e.name} value={e.gender==="Female"?"day":e.dutyType||"day"} disabled={e.gender==="Female"} onChange={event=>setEmployees(list=>list.map(person=>person.id===e.id?{...person,dutyType:event.target.value as DutyType}:person))}><option value="day">5 day shifts</option><option value="oneNight">3 day + 1 night</option><option value="twoNight">1 day + 2 nights</option></select></td><td><label className="inline-check"><input type="checkbox" aria-label={"Night shift eligibility for "+e.name} checked={e.nightEligible} disabled={e.gender!=="Male"} onChange={event=>setEmployees(list=>list.map(person=>person.id===e.id?{...person,nightEligible:event.target.checked}:person))}/>{e.nightEligible?"Night eligible":e.gender==="Female"?"Not eligible — female":"Not eligible"}</label></td><td><label className="inline-check"><input type="checkbox" checked={!!e.allowConsecutiveNights} disabled={!e.nightEligible} onChange={event=>setEmployees(list=>list.map(person=>person.id===e.id?{...person,allowConsecutiveNights:event.target.checked}:person))}/>Allow 2 consecutive nights</label></td><td><div className="weekdaychecks">{["M","T","W","T","F","S","S"].map((label,i)=><label title={["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][i]} key={i}><input type="checkbox" checked={(e.unavailableDays||[]).includes(i)} onChange={event=>setEmployees(list=>list.map(person=>person.id===e.id?{...person,unavailableDays:event.target.checked?[...(person.unavailableDays||[]),i]:(person.unavailableDays||[]).filter(v=>v!==i)}:person))}/>{label}</label>)}</div></td><td>{e.address||"—"}<small>{e.phone}</small></td><td><span className={e.active?"tag":"tag muted"}>{e.active?"Active":"Inactive"}</span></td><td><button className="textbtn" onClick={()=>setEmployees(v=>v.map(x=>x.id===e.id?{...x,active:!x.active}:x))}>{e.active?"Deactivate":"Activate"}</button><button className="textbtn danger" onClick={()=>setEmployees(v=>v.filter(x=>x.id!==e.id))}>Remove</button></td></tr>)}</tbody></table></div></section>}
   {tab==="leave"&&<section className="panel"><div className="panelhead"><div><h3>Annual leave planner</h3><p>Record leave periods. The generator excludes employees on approved leave.</p></div><span className="step">LEAVE MANAGEMENT</span></div><div className="formgrid"><label>Employee<select value={leavePerson} onChange={e=>setLeavePerson(e.target.value)}><option value="">Select employee</option>{employees.map(e=><option value={e.id} key={e.id}>{e.name}</option>)}</select></label><label>Leave starts<input type="date" value={leaveFrom} onChange={e=>setLeaveFrom(e.target.value)}/></label><label>Leave ends<input type="date" value={leaveTo} onChange={e=>setLeaveTo(e.target.value)}/></label></div><button className="primary" onClick={()=>{if(!leavePerson||!leaveFrom||!leaveTo||leaveTo<leaveFrom)return alert("Select an employee and valid leave dates.");setLeaves(v=>[...v,{employeeId:+leavePerson,from:leaveFrom,to:leaveTo,type:"Annual leave"}]);setLeavePerson("");setLeaveFrom("");setLeaveTo("")}}>＋ Add leave period</button><div className="tablewrap"><table><thead><tr><th>EMPLOYEE</th><th>LEAVE FROM</th><th>LEAVE TO</th><th></th></tr></thead><tbody>{leaves.map((l,i)=><tr key={i}><td>{employees.find(e=>e.id===l.employeeId)?.name||"Removed employee"}</td><td>{l.from}</td><td>{l.to}</td><td><button className="textbtn danger" onClick={()=>setLeaves(v=>v.filter((_,j)=>j!==i))}>Remove</button></td></tr>)}</tbody></table></div></section>}
-  {tab==="rules"&&<section className="panel"><div className="panelhead"><div><h3>Scheduling rules & report notice</h3><p>Configure the operational notice included with exported schedules.</p></div><span className="step">POLICY</span></div><div className="policylist"><p>✓ The same seven-day roster pattern repeats each week throughout the selected month.</p><p>✓ Only employees explicitly marked male and night-eligible can receive night duty.</p><p>✓ Only the employee assigned to a night shift is excluded from that date’s day shift and from shifts during their configured recovery period. With one recovery day, that employee cannot work either shift the following day; all other employees remain eligible.</p><p>✓ Anyone with leave overlapping the selected month is excluded from the entire repeating weekly pattern.</p><p>✓ The first night assignee is marked as responsible officer.</p><p>✓ The generator stops rather than publishing an incomplete or conflicting roster.</p></div><label>Operational notice<textarea rows={6} value={notice} onChange={e=>setNotice(e.target.value)}/></label><button className="secondary" onClick={()=>download("faraqa-operational-notice.txt",notice,"text/plain")}>↓ Export notice</button></section>}
+  {tab==="rules"&&<section className="panel"><div className="panelhead"><div><h3>Scheduling rules & report notice</h3><p>Configure the operational notice included with exported schedules.</p></div><span className="step">POLICY</span></div><div className="policylist"><p>✓ The same seven-day roster pattern repeats each week throughout the selected month.</p><p>✓ Day workers receive 5 day shifts weekly; standard night workers receive 3 day shifts + 1 night shift; extended night workers receive 1 day shift + 2 night shifts.</p><p>✓ Female employees are assigned day duty only, with a 5-day weekly target.</p><p>✓ Night staffing is configurable per night. Employee duty profiles must add up exactly to the weekly staffing capacity.</p><p>✓ Two consecutive night shifts can be enabled individually for selected employees only.</p><p>✓ Employees can mark unavailable weekdays individually; the generator respects these restrictions.</p><p>✓ Only the employee assigned to a night shift is excluded from that date’s day shift and from shifts during their configured recovery period. With one recovery day, that employee cannot work either shift the following day; all other employees remain eligible.</p><p>✓ Anyone with leave overlapping the selected month is excluded from the entire repeating weekly pattern.</p><p>✓ The first night assignee is marked as responsible officer.</p><p>✓ The generator checks weekly workload totals and stops rather than publishing an incomplete roster when quotas, availability, recovery, or staffing cannot all be satisfied.</p></div><label>Operational notice<textarea rows={6} value={notice} onChange={e=>setNotice(e.target.value)}/></label><button className="secondary" onClick={()=>download("faraqa-operational-notice.txt",notice,"text/plain")}>↓ Export notice</button></section>}
   <footer>FARAQA · CYBER MONITORING SCHEDULER <span>Version 1.0 · Browser-local prototype</span></footer></section></main>
 }
