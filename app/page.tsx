@@ -51,6 +51,44 @@ export default function Home(){
     if(available<dayCounts[i]+nightCount)errors.push(day+": only "+available+" staff available, but "+(dayCounts[i]+nightCount)+" are required across both shifts.");
     if(nightAvailable<nightCount)errors.push(day+": only "+nightAvailable+" night-eligible employee(s) are available for "+nightCount+" night position(s). Review only the unavailable-day restrictions selected for that weekday.");
    });
+   // Run the same weekly night/recovery/day-coverage feasibility check while
+   // the user is configuring, rather than waiting for Generate to be clicked.
+   if(errors.length===0){
+    const planned:Employee[][]=Array.from({length:7},()=>[]);
+    const loads=new Map<number,number>(staff.map(e=>[e.id,0]));
+    const feasible=(day:number):boolean=>{
+     if(day===7){
+      for(let i=0;i<7;i++){
+       const blocked=new Set<number>();
+       for(let back=0;back<=recovery;back++)planned[(i-back+7)%7].forEach(e=>blocked.add(e.id));
+       if(staff.filter(e=>!blocked.has(e.id)&&!(e.unavailableDays||[]).includes(i)).length<dayCounts[i])return false;
+      }
+      return true;
+     }
+     const candidates=nightStaff.filter(e=>!(e.unavailableDays||[]).includes(day)).sort((a,b)=>(loads.get(a.id)||0)-(loads.get(b.id)||0));
+     const choose=(from:number,chosen:Employee[]):boolean=>{
+      if(chosen.length===nightCount){
+       planned[day]=[...chosen];
+       chosen.forEach(e=>loads.set(e.id,(loads.get(e.id)||0)+1));
+       if(feasible(day+1))return true;
+       chosen.forEach(e=>loads.set(e.id,(loads.get(e.id)||0)-1));
+       planned[day]=[];
+       return false;
+      }
+      for(let k=from;k<candidates.length;k++){
+       const e=candidates[k];
+       const previous=planned.map((list,i)=>list.some(x=>x.id===e.id)?i:-1).filter(i=>i>=0);
+       const last=previous[previous.length-1];
+       if(last!==undefined&&day-last<=recovery)continue;
+       if(day===6&&previous.length&&previous[0]+7-day<=recovery)continue;
+       if(choose(k+1,[...chosen,e]))return true;
+      }
+      return false;
+     };
+     return choose(0,[]);
+    };
+    if(!feasible(0))errors.push("No valid weekly arrangement exists with the current staffing, selected unavailable weekdays, and recovery period. Adjust the affected availability, add night-eligible staff, or change shift counts before generating.");
+   }
    return errors;
   },[employees,leaves,month,dayCounts,nightCount,recovery]);
  const addEmployee=()=>{if(!name.trim())return;setEmployees(v=>[...v,{id:Date.now(),name:name.trim(),gender,nightEligible:gender==="Male"&&nightEligible,address,phone,active:true,dutyType:gender==="Female"?"day":dutyType,allowConsecutiveNights:dutyType==="twoNight",unavailableDays:[]}]);setName("");setAddress("");setPhone("");setNightEligible(false);setDutyType("day")};
