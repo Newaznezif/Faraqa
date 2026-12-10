@@ -350,3 +350,8 @@ footer span { letter-spacing: 0; }
   .login-spinner { animation: none; }
   .login-submit, .login-input-wrap { transition: none; }
 }
+
+.logout-button { min-height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border: 1px solid #d9e3ec; border-radius: 8px; color: #526b82; background: #fff; font-size: 10px; font-weight: 700; cursor: pointer; transition: background .15s ease,border-color .15s ease,color .15s ease; }
+.logout-button:hover { color: #a4444c; background: #fff6f6; border-color: #efdbdd; }
+.logout-button span { font-size: 14px; }
+@media (max-width: 700px) { .logout-button { min-height: 33px; padding: 6px 8px; font-size: 9px; } }
