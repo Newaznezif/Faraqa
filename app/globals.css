@@ -553,3 +553,24 @@ footer span { letter-spacing: 0; }
   .roster-config-panel > .primary { width:100%; }
   .roster-output-panel .panelhead { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Compact numeric controls for night-duty settings */
+.roster-config-panel .formgrid > label:nth-child(3),
+.roster-config-panel .formgrid > label:nth-child(4) {
+  min-height:58px; max-width:270px; padding:9px 11px;
+  display:flex; flex-direction:row; align-items:center; justify-content:space-between;
+  gap:12px; border:1px solid #e2eaf1; border-radius:10px; background:#f8fafc;
+  line-height:1.35;
+}
+.roster-config-panel .formgrid > label:nth-child(3) input,
+.roster-config-panel .formgrid > label:nth-child(4) input {
+  flex:0 0 76px; width:76px; max-width:76px; min-height:38px;
+  padding:6px 8px; text-align:center; background:#fff; font-size:14px; font-weight:800;
+}
+@media (max-width:700px) {
+  .roster-config-panel .formgrid > label:nth-child(3),
+  .roster-config-panel .formgrid > label:nth-child(4) {
+    max-width:100%; min-height:54px;
+  }
+}
