@@ -27,6 +27,32 @@ export default function Home(){
  useEffect(()=>{localStorage.setItem("faraqa-leaves",JSON.stringify(leaves));},[leaves]);
  const days=useMemo(()=>Array.from({length:7},(_,i)=>i),[]);
  const eligible=employees.filter(e=>e.active&&e.gender==="Male"&&e.nightEligible);
+  const configIssues=useMemo(()=>{
+   const active=employees.filter(e=>e.active);
+   const [year,monthNumber]=month.split("-").map(Number);
+   const monthStart=month+"-01";
+   const monthEnd=month+"-"+pad(new Date(year,monthNumber,0).getDate());
+   const leaveIds=new Set(leaves.filter(l=>l.from<=monthEnd&&l.to>=monthStart).map(l=>l.employeeId));
+   const staff=active.filter(e=>!leaveIds.has(e.id));
+   const nightStaff=staff.filter(e=>e.gender==="Male"&&e.nightEligible);
+   const errors:string[]=[];
+   if(!employees.length)return errors;
+   if(nightCount<1||!Number.isInteger(nightCount))errors.push("Night staffing must be at least 1 employee per night.");
+   if(recovery<1||!Number.isInteger(recovery))errors.push("Recovery period must be at least 1 full day.");
+   const maxDay=Math.max(...dayCounts);
+   if(staff.length<maxDay+nightCount)errors.push("Insufficient active staff: "+staff.length+" available for the month, but the busiest day needs at least "+(maxDay+nightCount)+" people across day and night shifts.");
+   const maxNightsPerPerson=Math.max(1,Math.floor(7/(recovery+1)));
+   const minNightStaff=Math.ceil((nightCount*7)/maxNightsPerPerson);
+   if(nightStaff.length<minNightStaff)errors.push("Night-duty capacity is too low: "+nightStaff.length+" eligible employee(s); at least "+minNightStaff+" are needed for "+nightCount+" night position(s) per night with "+recovery+" recovery day(s).");
+   const names=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+   names.forEach((day,i)=>{
+    const available=staff.filter(e=>!(e.unavailableDays||[]).includes(i)).length;
+    const nightAvailable=nightStaff.filter(e=>!(e.unavailableDays||[]).includes(i)).length;
+    if(available<dayCounts[i]+nightCount)errors.push(day+": only "+available+" staff available, but "+(dayCounts[i]+nightCount)+" are required across both shifts.");
+    if(nightAvailable<nightCount)errors.push(day+": only "+nightAvailable+" night-eligible employee(s) are available for "+nightCount+" night position(s). Review only the unavailable-day restrictions selected for that weekday.");
+   });
+   return errors;
+  },[employees,leaves,month,dayCounts,nightCount,recovery]);
  const addEmployee=()=>{if(!name.trim())return;setEmployees(v=>[...v,{id:Date.now(),name:name.trim(),gender,nightEligible:gender==="Male"&&nightEligible,address,phone,active:true,dutyType:gender==="Female"?"day":dutyType,allowConsecutiveNights:dutyType==="twoNight",unavailableDays:[]}]);setName("");setAddress("");setPhone("");setNightEligible(false);setDutyType("day")};
  const generate=()=>{
   setIssues([]);
