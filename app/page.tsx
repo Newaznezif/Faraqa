@@ -211,7 +211,7 @@ export default function Home(){
   };
   const body=roster.map(a=>[
    dateLabel(a.date),
-   a.day.map(e=>e.name).join("\\n"),
+   a.day.map(e=>e.name).join("\n"),
    a.night.map(e=>e.name).join("\\n"),
    reportEmployees.find(e=>e.id===a.lead)?.name||"—"
   ]);
