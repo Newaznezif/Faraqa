@@ -457,3 +457,99 @@ footer span { letter-spacing: 0; }
  .profile-actions { width:100%; }
  .profile-actions button { flex:1; }
 }
+
+
+/* Roster workspace refinement */
+.roster-metrics { gap: 12px; margin: 20px 0 16px; }
+.roster-metrics .metric {
+  min-height: 112px; padding: 18px 20px 16px 22px; border-radius: 13px;
+  box-shadow: 0 3px 12px rgba(16,36,59,.035); transition: transform .18s ease,box-shadow .18s ease;
+}
+.roster-metrics .metric:hover { transform: translateY(-2px); box-shadow: 0 9px 22px rgba(16,36,59,.075); }
+.roster-metrics .metric:before { content:""; position:absolute; left:0; top:18px; bottom:18px; width:3px; border-radius:0 4px 4px 0; background:#2a8a9a; }
+.roster-metrics .metric:nth-child(2):before { background:#27866e; }
+.roster-metrics .metric:nth-child(3):before { background:#397ac1; }
+.roster-metrics .metric:nth-child(4):before { background:#8b6ab5; }
+.roster-metrics .metric span { font-size:9px; letter-spacing:1.15px; }
+.roster-metrics .metric b { margin-top:8px; font-size:30px; }
+.roster-config-panel {
+  display:grid; grid-template-columns:minmax(0,1.45fr) minmax(290px,.8fr);
+  column-gap:24px; row-gap:0; padding:26px; margin-top:16px; border-radius:15px;
+}
+.roster-config-panel > .panelhead { grid-column:1/-1; padding-bottom:17px; margin-bottom:20px; border-bottom:1px solid #edf1f5; }
+.roster-config-panel .panelhead h3 { font-size:17px; }
+.roster-config-panel .panelhead p { font-size:12px; }
+.roster-config-panel .step { padding:7px 11px; border-radius:7px; color:#176c70; background:#edf8f7; border-color:#d9efec; }
+.roster-config-panel .formgrid {
+  grid-column:1; grid-row:2; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:18px; margin:0 0 17px; align-content:start;
+}
+.roster-config-panel .formgrid > label { gap:8px; color:#425c74; font-size:11px; }
+.roster-config-panel .formgrid > label:not(.day-staffing-field) input { min-height:46px; border-color:#dbe4ec; background:#fbfcfe; font-size:13px; font-weight:650; }
+.roster-config-panel .day-staffing-field { grid-column:1/-1; }
+.roster-config-panel .weekday-staffing { gap:8px; }
+.roster-config-panel .weekday-staffing span {
+  padding:10px 7px 8px; border:1px solid #e2eaf1; border-radius:10px; background:#f8fafc;
+  transition:border-color .15s ease,background .15s ease;
+}
+.roster-config-panel .weekday-staffing span:focus-within { border-color:#82b4df; background:#f4f9ff; }
+.roster-config-panel .weekday-staffing small { min-height:25px; color:#61788e; font-size:9px; line-height:1.25; }
+.roster-config-panel .weekday-staffing input { min-height:38px; border-radius:7px; text-align:center; background:white; font-size:14px; font-weight:800; }
+.roster-config-panel .day-staffing-field > small { display:block; margin-top:8px; color:#8595a4; font-size:10px; font-weight:500; }
+.roster-config-panel .rulehint {
+  grid-column:1; grid-row:3; align-self:start; margin:0; padding:13px 14px;
+  border-radius:10px; font-size:10px; line-height:1.55;
+}
+.roster-config-panel > .validation-panel {
+  grid-column:2; grid-row:2 / span 2; align-self:stretch; margin:0; padding:19px;
+  border:1px solid #dcebe8; border-radius:12px; background:linear-gradient(160deg,#f5fbf9,#f8fbfd);
+  display:flex; flex-direction:column; justify-content:flex-start;
+}
+.roster-config-panel > .validation-panel .panelhead { align-items:flex-start; margin-bottom:16px; }
+.roster-config-panel > .validation-panel .panelhead h3 { font-size:14px; }
+.roster-config-panel > .validation-panel .panelhead p { max-width:250px; font-size:10px; }
+.roster-config-panel > .validation-panel .step { color:#14775c; background:#e7f5ee; border-color:#d4ebdf; }
+.roster-config-panel > .validation-panel > p:not(.batch-hint) {
+  padding:12px; border:1px solid #d8eee5; border-radius:9px; color:#236c56;
+  background:#eff9f4; font-size:11px; line-height:1.6;
+}
+.roster-config-panel > .validation-panel .batch-hint {
+  margin-top:12px; padding-top:13px; border-top:1px solid #e2ece9; color:#637d7a;
+  font-size:10px; line-height:1.65;
+}
+.roster-config-panel > .validation-panel[role="alert"] { background:#fff9f5; border-color:#f0dfd4; }
+.roster-config-panel > .validation-panel[role="alert"] .step { color:#9a512e; background:#fff0e8; border-color:#f3dfd2; }
+.roster-config-panel > .primary { grid-column:1/-1; justify-self:start; min-width:230px; min-height:47px; margin-top:20px; padding:12px 20px; border-radius:9px; font-size:12px; }
+.roster-output-panel { padding:25px 26px; border-radius:15px; }
+.roster-output-panel .panelhead { align-items:center; padding-bottom:15px; margin-bottom:17px; border-bottom:1px solid #edf1f5; }
+.roster-output-panel .panelhead h3 { font-size:17px; }
+.roster-output-panel .panelhead p { font-size:11px; }
+.roster-output-panel .empty { min-height:190px; border:1px dashed #cbd9e5; background:linear-gradient(180deg,#fbfdff,#f6f9fc); }
+.roster-output-panel .empty div { width:48px; height:48px; border-radius:14px; color:#327bb8; background:#eaf3fb; }
+.roster-output-panel .empty b { font-size:13px; color:#344f69; }
+.roster-output-panel .empty span { font-size:11px; }
+.roster-output-panel .actions .secondary { min-height:36px; font-size:10px; }
+@media (max-width: 1100px) {
+  .roster-config-panel { grid-template-columns:minmax(0,1fr); }
+  .roster-config-panel > .panelhead,.roster-config-panel .formgrid,.roster-config-panel .rulehint,
+  .roster-config-panel > .validation-panel,.roster-config-panel > .primary { grid-column:1; }
+  .roster-config-panel .formgrid { grid-row:auto; }
+  .roster-config-panel .rulehint { grid-row:auto; }
+  .roster-config-panel > .validation-panel { grid-row:auto; margin-top:0; }
+  .roster-config-panel > .primary { grid-row:auto; }
+}
+@media (max-width: 700px) {
+  .roster-metrics { gap:9px; margin:14px 0; }
+  .roster-metrics .metric { min-height:100px; padding:14px 13px 12px 16px; }
+  .roster-metrics .metric b { font-size:25px; }
+  .roster-metrics .metric span { font-size:8px; letter-spacing:.65px; }
+  .roster-metrics .metric small { font-size:9px; }
+  .roster-config-panel,.roster-output-panel { padding:17px; border-radius:12px; }
+  .roster-config-panel .formgrid { grid-template-columns:1fr; gap:14px; }
+  .roster-config-panel .day-staffing-field { grid-column:1; }
+  .roster-config-panel .weekday-staffing { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .roster-config-panel .weekday-staffing span { padding:8px 6px; }
+  .roster-config-panel .weekday-staffing small { min-height:0; }
+  .roster-config-panel > .primary { width:100%; }
+  .roster-output-panel .panelhead { align-items:flex-start; flex-direction:column; }
+}
