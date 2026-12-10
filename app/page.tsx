@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 type DutyType="day"|"oneNight"|"twoNight";
-type Employee={id:number;name:string;gender:"Male"|"Female"|"Unspecified";nightEligible:boolean;address:string;phone:string;active:boolean;dutyType?:DutyType;dayTargetOverride?:number;allowConsecutiveNights?:boolean;unavailableDays?:number[]};
+type Employee={id:number;name:string;gender:"Male"|"Female"|"Unspecified";nightEligible:boolean;address:string;phone:string;active:boolean;dutyType?:DutyType;dayTargetOverride?:number;allowConsecutiveNights?:boolean;unavailableDays?:number[];specialNotes?:string};
 type Leave={employeeId:number;from:string;to:string;type:string};
 type Assignment={date:string;day:Employee[];night:Employee[];lead?:number};
 type SavedReport={id:string;month:string;createdAt:string;generated:Assignment[];employees:Employee[]};
