@@ -56,6 +56,7 @@ export default function Home(){
  const addEmployee=()=>{if(!name.trim())return;setEmployees(v=>[...v,{id:Date.now(),name:name.trim(),gender,nightEligible:gender==="Male"&&nightEligible,address,phone,active:true,dutyType:gender==="Female"?"day":dutyType,allowConsecutiveNights:dutyType==="twoNight",unavailableDays:[]}]);setName("");setAddress("");setPhone("");setNightEligible(false);setDutyType("day")};
  const generate=()=>{
   setIssues([]);
+  if(configIssues.length)return;
   const fail=(items:string[])=>{setIssues(items);setTab("roster");};
   const active=employees.filter(e=>e.active);
   const maxDayCount=Math.max(...dayCounts);
@@ -71,29 +72,29 @@ export default function Home(){
   weekStart.setDate(weekStart.getDate()-((weekStart.getDay()+6)%7));
   const weekDates=Array.from({length:7},(_,i)=>{const d=new Date(weekStart);d.setDate(weekStart.getDate()+i);return iso(d)});
   const unavailableDay=(e:Employee,i:number)=>(e.unavailableDays||[]).includes(i);
-  const nightTarget=(e:Employee)=>e.gender==="Male"&&e.nightEligible?(e.dutyType==="oneNight"?1:e.dutyType==="twoNight"?2:0):0;
-  const totalNightTarget=staff.reduce((n,e)=>n+nightTarget(e),0);
-  if(totalNightTarget!==nightCount*7){const dn=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];fail(["NIGHT-SHIFT CAPACITY MISMATCH: employee profiles provide "+totalNightTarget+" night assignments, but "+nightCount+" staff × 7 nights = "+(nightCount*7)+".",...staff.map(e=>e.name+": "+(e.gender==="Male"&&e.nightEligible?(e.dutyType||"day"):"not night-eligible")+"; night quota "+nightTarget(e)+"; unavailable weekdays: "+((e.unavailableDays||[]).length?e.unavailableDays!.map(i=>dn[i]).join(", "):"none")+". Action: verify gender, night eligibility, and duty profile."),"Action: adjust night-eligible profiles or nightly staffing until the total equals "+(nightCount*7)+"."]);return}
-  const nightRemaining=new Map<number,number>(staff.map(e=>[e.id,nightTarget(e)]));
+  const nightPool=staff.filter(e=>e.gender==="Male"&&e.nightEligible);
   const nightByDay:Employee[][]=Array.from({length:7},()=>[]);
   const nightLoad=new Map<number,number>(staff.map(e=>[e.id,0]));
-  // Backtracking assigns exact weekly night quotas while enforcing availability,
-  // no consecutive nights, and a full day off after every night shift.
+  // Night eligibility grants access; it is not a fixed weekly quota.
   const assignNightDay=(day:number):boolean=>{
-   if(day===7)return [...nightRemaining.values()].every(v=>v===0);
-   const candidates=staff.filter(e=>(nightRemaining.get(e.id)||0)>0&&!unavailableDay(e,day)).sort((a,b)=>(nightLoad.get(a.id)||0)-(nightLoad.get(b.id)||0));
+   if(day===7)return true;
+   const candidates=nightPool.filter(e=>!unavailableDay(e,day)).sort((a,b)=>{
+    const load=(nightLoad.get(a.id)||0)-(nightLoad.get(b.id)||0);
+    if(load!==0)return load;
+    const pa=staff.findIndex(x=>x.id===a.id),pb=staff.findIndex(x=>x.id===b.id);
+    return ((pa-day+staff.length)%staff.length)-((pb-day+staff.length)%staff.length);
+   });
    const choose=(from:number,chosen:Employee[]):boolean=>{
     if(chosen.length===nightCount){
      nightByDay[day]=[...chosen];
-     chosen.forEach(e=>{nightRemaining.set(e.id,(nightRemaining.get(e.id)||0)-1);nightLoad.set(e.id,(nightLoad.get(e.id)||0)+1)});
+     chosen.forEach(e=>nightLoad.set(e.id,(nightLoad.get(e.id)||0)+1));
      if(assignNightDay(day+1))return true;
-     chosen.forEach(e=>{nightRemaining.set(e.id,(nightRemaining.get(e.id)||0)+1);nightLoad.set(e.id,(nightLoad.get(e.id)||0)-1)});
+     chosen.forEach(e=>nightLoad.set(e.id,(nightLoad.get(e.id)||0)-1));
      nightByDay[day]=[];
      return false;
     }
     for(let k=from;k<candidates.length;k++){
      const e=candidates[k];
-     if((nightRemaining.get(e.id)||0)<=0)continue;
      const previousDays=nightByDay.map((list,i)=>list.some(x=>x.id===e.id)?i:-1).filter(i=>i>=0);
      const last=previousDays[previousDays.length-1];
      if(last!==undefined){
@@ -115,7 +116,7 @@ export default function Home(){
    };
    return choose(0,[]);
   };
-  if(!assignNightDay(0)){const dn=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];const ns=staff.filter(e=>nightTarget(e)>0);fail(["NIGHT-DUTY CONFLICT: weekly quotas add up, but the scheduler cannot place them without breaking availability, recovery rules (including the mandatory full day off after each night shift).",...ns.map(e=>e.name+": "+nightTarget(e)+" night shift(s); unavailable: "+((e.unavailableDays||[]).length?e.unavailableDays!.map(i=>dn[i]).join(", "):"none")+"; consecutive nights "+(e.allowConsecutiveNights?"allowed":"not allowed")+". Action: review this employee’s unavailable days, consecutive-night setting, or duty profile."),"Action: add another night-eligible employee, relax a conflicting weekday restriction, allow consecutive nights where acceptable, or reduce night staffing."]);return}
+  if(!assignNightDay(0)){fail(["NIGHT-DUTY SCHEDULING CONFLICT: eligible employees cannot cover every night while respecting selected unavailable days and mandatory recovery. Review the live configuration warnings, add eligible staff, or adjust nightly staffing or recovery."]);return}
   const dayLoad=new Map<number,number>(staff.map(e=>[e.id,0]));
   const result:Assignment[]=[];
   for(let index=0;index<7;index++){
